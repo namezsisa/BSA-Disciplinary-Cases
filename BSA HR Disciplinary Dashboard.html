@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Disciplinary Case Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:13px;background:#f0f2f5;color:#222}
+.topbar{background:#1F3864;color:#fff;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.topbar h1{font-size:16px;font-weight:700;letter-spacing:.3px}
+.topbar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{background:#2E5090;color:#fff;padding:4px 10px;border-radius:4px;font-size:11px}
+button{cursor:pointer;border:none;border-radius:4px;font-size:12px;font-family:Arial,sans-serif;transition:.15s}
+.btn-primary{background:#2E5090;color:#fff;padding:6px 14px}
+.btn-primary:hover{background:#1F3864}
+.btn-success{background:#375623;color:#fff;padding:6px 14px}
+.btn-success:hover{background:#2a4019}
+.btn-warn{background:#C55A11;color:#fff;padding:6px 14px}
+.btn-warn:hover{background:#a34a0d}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-outline{background:#fff;color:#1F3864;border:1px solid #2E5090;padding:5px 12px}
+.btn-outline:hover{background:#e8eef7}
+.btn-danger{background:#c00;color:#fff;padding:4px 10px;font-size:11px}
+.btn-danger:hover{background:#a00}
+.controls{background:#fff;border-bottom:1px solid #ddd;padding:10px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.controls select,.controls input{padding:5px 9px;border:1px solid #ccc;border-radius:4px;font-size:12px;font-family:Arial,sans-serif}
+.controls label{font-size:12px;color:#555;font-weight:600}
+.content{padding:16px 20px;max-width:1400px;margin:0 auto}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.kpi-card{background:#fff;border-radius:6px;padding:12px 14px;text-align:center;border-left:4px solid #2E5090;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.kpi-label{font-size:11px;color:#666;font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.kpi-value{font-size:26px;font-weight:700;color:#1F3864}
+.kpi-card.open{border-color:#C55A11}.kpi-card.open .kpi-value{color:#C55A11}
+.kpi-card.closed{border-color:#375623}.kpi-card.closed .kpi-value{color:#375623}
+.kpi-card.pending{border-color:#806000}.kpi-card.pending .kpi-value{color:#806000}
+.kpi-card.enq{border-color:#2E5090}
+.kpi-card.app{border-color:#7030A0}.kpi-card.app .kpi-value{color:#7030A0}
+.kpi-card.griev{border-color:#833C00}.kpi-card.griev .kpi-value{color:#833C00}
+.kpi-card.avg{border-color:#444}
+.charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;margin-bottom:16px}
+.chart-card{background:#fff;border-radius:6px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.chart-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.chart-title{font-size:13px;font-weight:700;color:#1F3864}
+.chart-actions{display:flex;gap:6px;align-items:center}
+.period-tabs{display:flex;gap:0}
+.period-tabs button{padding:3px 10px;font-size:11px;border:1px solid #2E5090;background:#fff;color:#2E5090;border-radius:0}
+.period-tabs button:first-child{border-radius:4px 0 0 4px}
+.period-tabs button:last-child{border-radius:0 4px 4px 0}
+.period-tabs button.active{background:#2E5090;color:#fff}
+canvas{max-height:220px}
+.section-title{font-size:14px;font-weight:700;color:#1F3864;margin:16px 0 8px;padding-bottom:4px;border-bottom:2px solid #2E5090}
+.table-wrap{background:#fff;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.08);overflow:auto;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#1F3864;color:#fff;padding:8px 10px;text-align:left;white-space:nowrap;font-size:11px;position:sticky;top:0;z-index:2}
+td{padding:7px 10px;border-bottom:1px solid #eee;vertical-align:middle}
+tr:hover td{background:#f5f7ff}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700}
+.pill-open{background:#FCE4D6;color:#C00000}
+.pill-closed{background:#E2EFDA;color:#375623}
+.pill-pending{background:#FFF2CC;color:#806000}
+.pill-enq{background:#dce8f5;color:#1F3864}
+.pill-app{background:#ede0f7;color:#7030A0}
+.pill-griev{background:#fce8d8;color:#833C00}
+.dur-pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:600}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:8px;padding:24px;width:640px;max-width:95vw;max-height:90vh;overflow-y:auto}
+.modal h2{font-size:15px;color:#1F3864;margin-bottom:16px;font-weight:700}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+.form-group label{font-size:11px;font-weight:700;color:#555;text-transform:uppercase}
+.form-group input,.form-group select,.form-group textarea{padding:7px 9px;border:1px solid #ccc;border-radius:4px;font-size:12px;font-family:Arial,sans-serif}
+.form-group textarea{resize:vertical;min-height:60px}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;border-top:1px solid #eee;padding-top:14px}
+.admin-only{display:none}
+.admin-mode .admin-only{display:inline-flex}
+.mode-toggle{display:flex;gap:0;border:1px solid #fff;border-radius:4px;overflow:hidden}
+.mode-toggle button{background:transparent;color:#fff;padding:5px 12px;font-size:11px;border:none}
+.mode-toggle button.active{background:#fff;color:#1F3864;font-weight:700}
+.action-mgmt-card{background:#fff;border-radius:6px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08);margin-bottom:16px}
+.action-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.action-tag{display:flex;align-items:center;gap:4px;background:#e8eef7;border:1px solid #b0c4de;border-radius:4px;padding:4px 8px;font-size:11px;color:#1F3864}
+.action-tag .remove{cursor:pointer;color:#c00;font-weight:700;font-size:13px;line-height:1}
+.empty-state{text-align:center;padding:40px;color:#999}
+input[type=search]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:8px center;padding-left:28px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>⚖ Disciplinary Case Management Dashboard</h1>
+  <div class="topbar-right">
+    <span class="badge" id="lastUpdate"></span>
+    <div class="mode-toggle">
+      <button class="active" onclick="setMode('view')">View</button>
+      <button onclick="setMode('admin')">Admin</button>
+    </div>
+    <button class="btn-outline btn-sm" onclick="exportAllCSV()">Export CSV</button>
+    <button class="btn-primary btn-sm admin-only" onclick="openModal()">+ Add Case</button>
+  </div>
+</div>
+
+<div class="controls">
+  <label>Filter:</label>
+  <input type="search" id="searchBox" placeholder="Search name, department..." onkeyup="applyFilters()" style="width:200px">
+  <select id="filterDept" onchange="applyFilters()"><option value="">All Departments</option></select>
+  <select id="filterStatus" onchange="applyFilters()">
+    <option value="">All Statuses</option>
+    <option>Open</option><option>Closed</option><option>Pending</option>
+  </select>
+  <select id="filterType" onchange="applyFilters()">
+    <option value="">All Types</option>
+    <option>Enquiry</option><option>Appeal</option><option>Grievance</option>
+  </select>
+  <button class="btn-outline btn-sm" onclick="clearFilters()">Clear</button>
+  <span style="margin-left:auto;color:#555;font-size:11px" id="filterCount"></span>
+</div>
+
+<div class="content">
+  <div class="kpi-grid" id="kpiGrid"></div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Cases over time</span>
+        <div class="chart-actions">
+          <div class="period-tabs" id="timeTabs">
+            <button class="active" onclick="setTimePeriod('weekly',this)">Weekly</button>
+            <button onclick="setTimePeriod('monthly',this)">Monthly</button>
+            <button onclick="setTimePeriod('quarterly',this)">Quarterly</button>
+          </div>
+          <button class="btn-outline btn-sm" onclick="exportChartExcel('time')" title="Export to Excel">⬇ XLS</button>
+        </div>
+      </div>
+      <canvas id="timeChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Actions taken</span>
+        <div class="chart-actions">
+          <button class="btn-outline btn-sm" onclick="exportChartExcel('actions')" title="Export to Excel">⬇ XLS</button>
+        </div>
+      </div>
+      <canvas id="actionsChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Duration distribution</span>
+        <div class="chart-actions">
+          <button class="btn-outline btn-sm" onclick="exportChartExcel('duration')" title="Export to Excel">⬇ XLS</button>
+        </div>
+      </div>
+      <canvas id="durationChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Open vs Closed by type</span>
+        <div class="chart-actions">
+          <button class="btn-outline btn-sm" onclick="exportChartExcel('typeStatus')" title="Export to Excel">⬇ XLS</button>
+        </div>
+      </div>
+      <canvas id="typeStatusChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Dept breakdown</span>
+        <div class="chart-actions">
+          <button class="btn-outline btn-sm" onclick="exportChartExcel('dept')" title="Export to Excel">⬇ XLS</button>
+        </div>
+      </div>
+      <canvas id="deptChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <span class="chart-title">Avg days open by type</span>
+        <div class="chart-actions">
+          <button class="btn-outline btn-sm" onclick="exportChartExcel('avgDays')" title="Export to Excel">⬇ XLS</button>
+        </div>
+      </div>
+      <canvas id="avgDaysChart"></canvas>
+    </div>
+  </div>
+
+  <div class="section-title">Action outcome options <span style="font-size:11px;font-weight:400;color:#666">(used in case form & dashboard categorisation)</span></div>
+  <div class="action-mgmt-card">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input id="newActionInput" placeholder="Type new action outcome..." style="padding:6px 10px;border:1px solid #ccc;border-radius:4px;font-size:12px;width:280px" onkeydown="if(event.key==='Enter')addCustomAction()">
+      <button class="btn-success btn-sm" onclick="addCustomAction()">+ Add option</button>
+      <span style="font-size:11px;color:#888;margin-left:4px">Built-in options are locked. Custom options can be removed.</span>
+    </div>
+    <div class="action-tags" id="actionTags"></div>
+  </div>
+
+  <div class="section-title">Case register <span style="font-size:11px;font-weight:400;color:#666" id="caseCount"></span></div>
+  <div class="table-wrap">
+    <table id="caseTable">
+      <thead>
+        <tr>
+          <th>Date</th><th>Aggrieved</th><th>Alleged</th><th>Dept</th>
+          <th>Type</th><th>Enquiry / Appeal / Grievance</th>
+          <th>Opened</th><th>Action Taken</th><th>Closed</th>
+          <th>Days</th><th>Status</th><th class="admin-only">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="caseBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+<div class="modal">
+  <h2 id="modalTitle">Add new case</h2>
+  <div class="form-grid">
+    <div class="form-group"><label>Date</label><input type="date" id="f_date"></div>
+    <div class="form-group"><label>Department</label><input type="text" id="f_dept" list="deptList" placeholder="e.g. Foundry"></div>
+    <div class="form-group"><label>Aggrieved party</label><input type="text" id="f_aggrieved" placeholder="e.g. Borbet SA"></div>
+    <div class="form-group"><label>Alleged party</label><input type="text" id="f_alleged" placeholder="Name of employee"></div>
+    <div class="form-group full"><label>Case type(s)</label>
+      <div style="display:flex;gap:12px;margin-top:4px">
+        <label style="text-transform:none;font-weight:400"><input type="checkbox" id="ct_enq"> Enquiry</label>
+        <label style="text-transform:none;font-weight:400"><input type="checkbox" id="ct_app"> Appeal</label>
+        <label style="text-transform:none;font-weight:400"><input type="checkbox" id="ct_griev"> Grievance</label>
+      </div>
+    </div>
+    <div class="form-group full"><label>Enquiry description</label><textarea id="f_enquiry" rows="2"></textarea></div>
+    <div class="form-group full"><label>Appeal description</label><textarea id="f_appeal" rows="2"></textarea></div>
+    <div class="form-group full"><label>Grievance description</label><textarea id="f_grievance" rows="2"></textarea></div>
+    <div class="form-group"><label>Date opened</label><input type="date" id="f_opened"></div>
+    <div class="form-group"><label>Date closed</label><input type="date" id="f_closed"></div>
+    <div class="form-group full"><label>Action taken</label>
+      <select id="f_action" onchange="handleActionSelect(this)" style="margin-bottom:6px">
+        <option value="">— select outcome —</option>
+      </select>
+      <input type="text" id="f_action_custom" placeholder="Or type custom action..." style="display:none">
+    </div>
+    <div class="form-group"><label>Status</label>
+      <select id="f_status">
+        <option>Open</option><option>Pending</option><option>Closed</option>
+      </select>
+    </div>
+  </div>
+  <div class="form-actions">
+    <button class="btn-outline" onclick="closeModal()">Cancel</button>
+    <button class="btn-primary" onclick="saveCase()">Save case</button>
+  </div>
+</div>
+</div>
+<datalist id="deptList"></datalist>
+
+<script>
+const BUILT_IN_ACTIONS = [
+  "Dismissed","Final Written Warning","First Written Warning",
+  "Verbal Warning","Resolved","On going","Pending hearing",
+  "EAP Referral","Request granted","Warning reissued",
+  "Not set yet","No case to answer","Suspended pending investigation"
+];
+
+let cases = [], customActions = [], editIndex = -1, timePeriod = 'monthly', charts = {}, filteredCases = [];
+
+const RAW = [
+  {date:"2025-12-02",aggrieved:"",alleged:"Ghubcai Mbombela",dept:"",enquiry:"AWOL",appeal:"",grievance:"",opened:"2025-12-02",action:"Dismissed",closed:"2026-01-28"},
+  {date:"2026-01-01",aggrieved:"Borbet SA",alleged:"Moralise Vlooh",dept:"",enquiry:"Final View",appeal:"",grievance:"",opened:"2026-01-07",action:"Dismissed",closed:"2026-01-13"},
+  {date:"2026-01-02",aggrieved:"Borbet SA",alleged:"Vrandialie Emmet",dept:"Maintenance",enquiry:"Maintenance",appeal:"",grievance:"",opened:"2026-01-12",action:"Final Written Warning and sent to EAP",closed:"2026-02-05"},
+  {date:"2026-01-12",aggrieved:"Borbet SA",alleged:"Gcinile Teyise",dept:"Stores",enquiry:"Stock Take - errors not corrected",appeal:"",grievance:"",opened:"2026-01-12",action:"Dismissed",closed:"2026-01-27"},
+  {date:"2026-01-29",aggrieved:"Borbet SA",alleged:"Paulus Jonas",dept:"Machine Shops",enquiry:"Tested positive for alcohol",appeal:"",grievance:"",opened:"2026-01-23",action:"Dismissed",closed:"2026-02-04"},
+  {date:"2026-02-12",aggrieved:"Sipiwo Mabhongo",alleged:"Borbet SA",dept:"Wheel Finishing",enquiry:"",appeal:"",grievance:"Unfair appointment - EEP contravention",opened:"2026-02-12",action:"Resolved - re-advertise position",closed:"2026-04-03"},
+  {date:"2026-02-15",aggrieved:"Borbet SA",alleged:"Mbuyiseli Mongo",dept:"",enquiry:"Final View",appeal:"",grievance:"",opened:"2026-02-15",action:"",closed:""},
+  {date:"2026-03-03",aggrieved:"Borbet SA",alleged:"Torquin Windvogel",dept:"",enquiry:"Fraud, Failure to Notify, Pattern of Absence",appeal:"",grievance:"",opened:"2026-03-03",action:"No guilty fraud/pattern. Guilty failure to notify. Final written warning.",closed:"2026-04-08"},
+  {date:"2026-03-11",aggrieved:"Borbet SA",alleged:"Lonwabo Badensia",dept:"Foundry",enquiry:"Tested positive for alcohol",appeal:"",grievance:"",opened:"2026-03-11",action:"Final Written Warning - 12 months",closed:"2026-04-24"},
+  {date:"2026-03-15",aggrieved:"Borbet SA",alleged:"Sharief Johnson",dept:"Diamond Cut",enquiry:"Misconduct",appeal:"",grievance:"",opened:"2026-03-15",action:"Dismissed",closed:"2026-05-18"},
+  {date:"2026-03-19",aggrieved:"Ayamthandla Mnyasad",alleged:"Borbet SA",dept:"Paint Plant",enquiry:"",appeal:"Warning - leaving workstation",grievance:"",opened:"2026-04-24",action:"Appeal dismissed and warning reissued",closed:"2026-04-28"},
+  {date:"2026-03-30",aggrieved:"Borbet SA",alleged:"Ndlkhumbulo Gadaba",dept:"Foundry",enquiry:"AWOL",appeal:"",grievance:"",opened:"2026-04-15",action:"On going",closed:""},
+  {date:"2026-03-31",aggrieved:"Micheal Fanello",alleged:"Borbet SA",dept:"Diamond Cut",enquiry:"",appeal:"",grievance:"Unfair recruitment - Diamond Cut Supervisor",opened:"2026-03-15",action:"Grievance dismissed",closed:"2026-04-28"},
+  {date:"2026-04-02",aggrieved:"Borbet SA",alleged:"Ndlkhumbulo Gadaba",dept:"Foundry",enquiry:"Unauthorized Absence",appeal:"",grievance:"",opened:"2026-04-02",action:"Final Written Warning",closed:"2026-04-15"},
+  {date:"2026-04-02",aggrieved:"Borbet SA",alleged:"Goaleka Manciva",dept:"",enquiry:"Final View",appeal:"Application for legal representation",grievance:"",opened:"2026-04-02",action:"Request granted",closed:"2026-04-24"},
+  {date:"2026-04-07",aggrieved:"Sikeleltvo Mafu",alleged:"Junsid Shaikh",dept:"Foundry",enquiry:"",appeal:"",grievance:"Resolved prior to proceedings",opened:"2026-04-07",action:"Resolved between parties prior to proceedings",closed:"2026-04-16"},
+  {date:"2026-04-08",aggrieved:"Borbet SA",alleged:"Lusanda Fatuse",dept:"Foundry",enquiry:"Dereliction of duties",appeal:"",grievance:"",opened:"2026-04-08",action:"",closed:""},
+  {date:"2026-04-08",aggrieved:"Borbet SA",alleged:"Sipiwo Mabhongo",dept:"Wheel Finishing",enquiry:"Dereliction of duties",appeal:"",grievance:"",opened:"2026-04-08",action:"Final Written Warning",closed:"2026-05-13"},
+  {date:"2026-04-08",aggrieved:"Borbet SA",alleged:"Luyands Murambana",dept:"Malting",enquiry:"Tested positive for alcohol",appeal:"",grievance:"",opened:"2026-04-08",action:"Final Written Warning",closed:"2026-05-18"},
+  {date:"2026-04-16",aggrieved:"Borbet SA",alleged:"Goaleka Manciva",dept:"",enquiry:"Final View",appeal:"",grievance:"",opened:"2026-04-16",action:"Not set yet",closed:""},
+  {date:"2026-04-29",aggrieved:"Borbet SA",alleged:"Nolutholo Kala",dept:"",enquiry:"Final View",appeal:"Gross insubordination",grievance:"",opened:"2026-04-28",action:"On going",closed:""},
+  {date:"2026-04-23",aggrieved:"Borbet SA",alleged:"Ulathi Goni",dept:"Heat Treatment",enquiry:"Desertion",appeal:"",grievance:"",opened:"2026-04-29",action:"",closed:""},
+  {date:"2026-05-01",aggrieved:"Borbet SA",alleged:"Nolutholo Kala",dept:"",enquiry:"Final View",appeal:"",grievance:"Deliberately supplying incorrect information",opened:"2026-05-01",action:"Not set yet",closed:""},
+  {date:"2026-05-04",aggrieved:"Monique van der Merwe",alleged:"Yolande Buys",dept:"Planning",enquiry:"",appeal:"",grievance:"Workplace bullying and victimisation",opened:"2026-05-04",action:"Parties to address proposals for restoring working relationship",closed:"2026-05-13"},
+  {date:"2026-05-11",aggrieved:"Borbet SA",alleged:"Lusolo Mbangi",dept:"Foundry",enquiry:"Leaving workstation unauthorized - gross insubordination",appeal:"",grievance:"",opened:"2026-04-15",action:"On going",closed:""},
+  {date:"2026-05-11",aggrieved:"Borbet SA",alleged:"Richard Pama",dept:"Heat Treatment",enquiry:"Desertion",appeal:"",grievance:"",opened:"2026-05-11",action:"Dismissed",closed:"2026-05-18"},
+  {date:"2026-05-13",aggrieved:"Peter Maphumgwana",alleged:"Zoelie Le Clue",dept:"Stores",enquiry:"",appeal:"",grievance:"Untidy storeroom - sitting in front of computer",opened:"2026-05-13",action:"Not set yet",closed:""},
+  {date:"2026-05-14",aggrieved:"NUMSA",alleged:"Thabang Nchels",dept:"Staff",enquiry:"",appeal:"",grievance:"No info yet",opened:"2026-05-19",action:"On going",closed:""},
+];
+
+function init() {
+  const stored = localStorage.getItem('discip_cases');
+  const storedActions = localStorage.getItem('discip_custom_actions');
+  cases = stored ? JSON.parse(stored) : RAW.map(r => ({...r, id: Math.random().toString(36).slice(2)}));
+  customActions = storedActions ? JSON.parse(storedActions) : [];
+  document.getElementById('lastUpdate').textContent = 'Last updated: ' + new Date().toLocaleDateString('en-ZA');
+  populateDeptFilter();
+  renderActionTags();
+  renderActionSelect();
+  applyFilters();
+}
+
+function save() {
+  localStorage.setItem('discip_cases', JSON.stringify(cases));
+  localStorage.setItem('discip_custom_actions', JSON.stringify(customActions));
+}
+
+function getStatus(c) {
+  if (!c.action || c.action.trim() === '') return 'Pending';
+  const a = c.action.toLowerCase();
+  if (a.includes('on going')) return 'Open';
+  if (a.includes('not set')) return 'Pending';
+  if (!c.closed) return 'Open';
+  return 'Closed';
+}
+
+function getCaseType(c) {
+  const t = [];
+  if (c.enquiry && c.enquiry.trim()) t.push('Enquiry');
+  if (c.appeal && c.appeal.trim()) t.push('Appeal');
+  if (c.grievance && c.grievance.trim()) t.push('Grievance');
+  return t.length ? t.join(', ') : 'Enquiry';
+}
+
+function getDays(c) {
+  if (!c.opened) return 0;
+  const o = new Date(c.opened), cl = c.closed ? new Date(c.closed) : new Date();
+  return Math.max(0, Math.round((cl - o) / 86400000));
+}
+
+function durLabel(d) {
+  if (d <= 7) return '0-7 days';
+  if (d <= 30) return '8-30 days';
+  if (d <= 60) return '31-60 days';
+  if (d <= 90) return '61-90 days';
+  return '>90 days';
+}
+
+function durColor(d) {
+  if (d <= 7) return '#E2EFDA';
+  if (d <= 30) return '#FFF2CC';
+  if (d <= 60) return '#FCE4D6';
+  if (d <= 90) return '#f4b942';
+  return '#FCE4D6';
+}
+function durTextColor(d) {
+  if (d <= 7) return '#375623';
+  if (d <= 30) return '#806000';
+  return '#C00000';
+}
+
+function populateDeptFilter() {
+  const depts = [...new Set(cases.map(c => c.dept).filter(Boolean))].sort();
+  const sel = document.getElementById('filterDept');
+  sel.innerHTML = '<option value="">All Departments</option>' + depts.map(d => `<option>${d}</option>`).join('');
+  const dl = document.getElementById('deptList');
+  dl.innerHTML = depts.map(d => `<option value="${d}">`).join('');
+}
+
+function applyFilters() {
+  const s = document.getElementById('searchBox').value.toLowerCase();
+  const dept = document.getElementById('filterDept').value;
+  const status = document.getElementById('filterStatus').value;
+  const type = document.getElementById('filterType').value;
+  filteredCases = cases.filter(c => {
+    const st = getStatus(c), ct = getCaseType(c);
+    if (dept && c.dept !== dept) return false;
+    if (status && st !== status) return false;
+    if (type && !ct.includes(type)) return false;
+    if (s && !JSON.stringify(c).toLowerCase().includes(s)) return false;
+    return true;
+  });
+  document.getElementById('filterCount').textContent = filteredCases.length + ' of ' + cases.length + ' cases';
+  renderTable();
+  renderKPIs();
+  renderCharts();
+}
+
+function clearFilters() {
+  document.getElementById('searchBox').value = '';
+  document.getElementById('filterDept').value = '';
+  document.getElementById('filterStatus').value = '';
+  document.getElementById('filterType').value = '';
+  applyFilters();
+}
+
+function renderKPIs() {
+  const c = filteredCases;
+  const open = c.filter(x => getStatus(x)==='Open').length;
+  const closed = c.filter(x => getStatus(x)==='Closed').length;
+  const pending = c.filter(x => getStatus(x)==='Pending').length;
+  const enq = c.filter(x => getCaseType(x).includes('Enquiry')).length;
+  const app = c.filter(x => getCaseType(x).includes('Appeal')).length;
+  const griev = c.filter(x => getCaseType(x).includes('Grievance')).length;
+  const days = c.filter(x => getDays(x) > 0).map(x => getDays(x));
+  const avg = days.length ? Math.round(days.reduce((a,b)=>a+b,0)/days.length) : 0;
+  const kpis = [
+    {label:'Total Cases', val:c.length, cls:''},
+    {label:'Open', val:open, cls:'open'},
+    {label:'Pending', val:pending, cls:'pending'},
+    {label:'Closed', val:closed, cls:'closed'},
+    {label:'Enquiries', val:enq, cls:'enq'},
+    {label:'Appeals', val:app, cls:'app'},
+    {label:'Grievances', val:griev, cls:'griev'},
+    {label:'Avg Days Open', val:avg, cls:'avg'},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k =>
+    `<div class="kpi-card ${k.cls}"><div class="kpi-label">${k.label}</div><div class="kpi-value">${k.val}</div></div>`
+  ).join('');
+}
+
+function renderTable() {
+  const tbody = document.getElementById('caseBody');
+  document.getElementById('caseCount').textContent = `(${filteredCases.length} cases)`;
+  if (!filteredCases.length) {
+    tbody.innerHTML = `<tr><td colspan="12" class="empty-state">No cases match the current filters.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filteredCases.map((c, fi) => {
+    const idx = cases.indexOf(c);
+    const st = getStatus(c), ct = getCaseType(c), d = getDays(c);
+    const stPill = st === 'Open' ? 'pill-open' : st === 'Closed' ? 'pill-closed' : 'pill-pending';
+    const typePills = ct.split(', ').map(t => {
+      const cl = t==='Enquiry'?'pill-enq':t==='Appeal'?'pill-app':'pill-griev';
+      return `<span class="pill ${cl}">${t}</span>`;
+    }).join(' ');
+    const desc = [c.enquiry,c.appeal,c.grievance].filter(Boolean).join(' | ') || '—';
+    return `<tr>
+      <td style="white-space:nowrap">${c.date||'—'}</td>
+      <td>${c.aggrieved||'—'}</td>
+      <td><strong>${c.alleged||'—'}</strong></td>
+      <td>${c.dept||'—'}</td>
+      <td>${typePills}</td>
+      <td style="max-width:220px;font-size:11px;color:#444">${desc}</td>
+      <td style="white-space:nowrap">${c.opened||'—'}</td>
+      <td style="max-width:180px;font-size:11px">${c.action||'<em style="color:#aaa">Pending</em>'}</td>
+      <td style="white-space:nowrap">${c.closed||'—'}</td>
+      <td><span class="dur-pill" style="background:${durColor(d)};color:${durTextColor(d)}">${d}d</span></td>
+      <td><span class="pill ${stPill}">${st}</span></td>
+      <td class="admin-only" style="white-space:nowrap">
+        <button class="btn-outline btn-sm" onclick="editCase(${idx})" style="margin-right:4px">Edit</button>
+        <button class="btn-danger" onclick="deleteCase(${idx})">Del</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+}
+
+const COLORS = {enq:'#2E5090',app:'#7030A0',griev:'#833C00',open:'#C55A11',closed:'#375623',pending:'#806000'};
+const PALETTE = ['#2E5090','#C55A11','#375623','#7030A0','#833C00','#806000','#1F3864','#0F6E56','#a34a0d','#4a1528'];
+
+function renderCharts() {
+  renderTimeChart();
+  renderActionsChart();
+  renderDurationChart();
+  renderTypeStatusChart();
+  renderDeptChart();
+  renderAvgDaysChart();
+}
+
+function getISOWeek(d) {
+  const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  tmp.setUTCDate(tmp.getUTCDate() + 4 - (tmp.getUTCDay() || 7));
+  const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+  return {wk: Math.ceil(((tmp - yearStart) / 86400000 + 1) / 7), yr: tmp.getUTCFullYear()};
+}
+
+function getPeriodKey(c) {
+  if (!c.opened) return null;
+  const d = new Date(c.opened);
+  if (timePeriod === 'weekly') {
+    const {wk, yr} = getISOWeek(d);
+    const yy = String(yr).slice(2);
+    return `CW${String(wk).padStart(2,'0')}/${yy}`;
+  }
+  if (timePeriod === 'monthly') {
+    return d.toLocaleDateString('en-ZA',{month:'short',year:'2-digit'});
+  }
+  const q = Math.floor(d.getMonth()/3)+1;
+  return `Q${q} ${d.getFullYear()}`;
+}
+
+function periodSortKey(label) {
+  if (label.startsWith('CW')) {
+    const m = label.match(/CW(\d+)\/(\d+)/);
+    if (m) return parseInt(m[2])*100 + parseInt(m[1]);
+  }
+  if (label.match(/^Q\d/)) {
+    const m = label.match(/Q(\d) (\d{4})/);
+    if (m) return parseInt(m[2])*10 + parseInt(m[1]);
+  }
+  const monthOrder = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+  const m = label.match(/^(\w{3}) (\d{2})$/);
+  if (m) return parseInt(m[2])*100 + (monthOrder[m[1]]||0);
+  return label;
+}
+
+function renderTimeChart() {
+  destroyChart('time');
+  const periods = {}, enqD = {}, appD = {}, grievD = {};
+  filteredCases.forEach(c => {
+    const k = getPeriodKey(c); if (!k) return;
+    periods[k] = (periods[k]||0)+1;
+    if (getCaseType(c).includes('Enquiry')) enqD[k]=(enqD[k]||0)+1;
+    if (getCaseType(c).includes('Appeal')) appD[k]=(appD[k]||0)+1;
+    if (getCaseType(c).includes('Grievance')) grievD[k]=(grievD[k]||0)+1;
+  });
+  const labels = Object.keys(periods).sort((a,b) => periodSortKey(a) - periodSortKey(b));
+  charts.time = new Chart(document.getElementById('timeChart').getContext('2d'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Enquiry',data:labels.map(l=>enqD[l]||0),backgroundColor:COLORS.enq,stack:'s'},
+      {label:'Appeal',data:labels.map(l=>appD[l]||0),backgroundColor:COLORS.app,stack:'s'},
+      {label:'Grievance',data:labels.map(l=>grievD[l]||0),backgroundColor:COLORS.griev,stack:'s'},
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:10}}}},
+      scales:{x:{stacked:true,ticks:{font:{size:10}}},y:{stacked:true,ticks:{font:{size:10},stepSize:1}}}}
+  });
+}
+
+function renderActionsChart() {
+  destroyChart('actions');
+  const allActions = [...BUILT_IN_ACTIONS,...customActions];
+  const counts = {};
+  filteredCases.forEach(c => {
+    const a = c.action||'Pending/Not set';
+    const matched = allActions.find(opt => a.toLowerCase().includes(opt.toLowerCase()));
+    const key = matched || (a ? 'Other' : 'Pending/Not set');
+    counts[key]=(counts[key]||0)+1;
+  });
+  const labels = Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  charts.actions = new Chart(document.getElementById('actionsChart').getContext('2d'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Cases',data:labels.map(l=>counts[l]),backgroundColor:PALETTE}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:10},stepSize:1}},y:{ticks:{font:{size:10}}}}}
+  });
+}
+
+function renderDurationChart() {
+  destroyChart('duration');
+  const buckets = {'0-7 days':0,'8-30 days':0,'31-60 days':0,'61-90 days':0,'>90 days':0};
+  filteredCases.forEach(c => { buckets[durLabel(getDays(c))]++; });
+  charts.duration = new Chart(document.getElementById('durationChart').getContext('2d'),{
+    type:'doughnut',
+    data:{labels:Object.keys(buckets),datasets:[{data:Object.values(buckets),
+      backgroundColor:['#375623','#2E5090','#806000','#C55A11','#C00000']}]},
+    options:{responsive:true,plugins:{legend:{position:'right',labels:{font:{size:10}}}}}
+  });
+}
+
+function renderTypeStatusChart() {
+  destroyChart('typeStatus');
+  const types = ['Enquiry','Appeal','Grievance'];
+  const openD = {}, closedD = {}, pendD = {};
+  filteredCases.forEach(c => {
+    const st = getStatus(c);
+    types.forEach(t => {
+      if (getCaseType(c).includes(t)) {
+        if (st==='Open') openD[t]=(openD[t]||0)+1;
+        else if (st==='Closed') closedD[t]=(closedD[t]||0)+1;
+        else pendD[t]=(pendD[t]||0)+1;
+      }
+    });
+  });
+  charts.typeStatus = new Chart(document.getElementById('typeStatusChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:types,datasets:[
+      {label:'Open',data:types.map(t=>openD[t]||0),backgroundColor:COLORS.open},
+      {label:'Pending',data:types.map(t=>pendD[t]||0),backgroundColor:COLORS.pending},
+      {label:'Closed',data:types.map(t=>closedD[t]||0),backgroundColor:COLORS.closed},
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{font:{size:10}}}},
+      scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10},stepSize:1}}}}
+  });
+}
+
+function renderDeptChart() {
+  destroyChart('dept');
+  const counts = {};
+  filteredCases.forEach(c => { const d=c.dept||'Unknown'; counts[d]=(counts[d]||0)+1; });
+  const labels = Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).slice(0,10);
+  charts.dept = new Chart(document.getElementById('deptChart').getContext('2d'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Cases',data:labels.map(l=>counts[l]),backgroundColor:PALETTE}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:10},stepSize:1}},y:{ticks:{font:{size:10}}}}}
+  });
+}
+
+function renderAvgDaysChart() {
+  destroyChart('avgDays');
+  const types = ['Enquiry','Appeal','Grievance'];
+  const avgs = types.map(t => {
+    const dc = filteredCases.filter(c => getCaseType(c).includes(t)).map(c => getDays(c)).filter(d=>d>0);
+    return dc.length ? Math.round(dc.reduce((a,b)=>a+b,0)/dc.length) : 0;
+  });
+  charts.avgDays = new Chart(document.getElementById('avgDaysChart').getContext('2d'),{
+    type:'bar',
+    data:{labels:types,datasets:[{label:'Avg Days',data:avgs,
+      backgroundColor:[COLORS.enq,COLORS.app,COLORS.griev]}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}}
+  });
+}
+
+function setTimePeriod(p, btn) {
+  timePeriod = p;
+  document.querySelectorAll('#timeTabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  destroyChart('time'); renderTimeChart();
+}
+
+// ── Action options management ────────────────────────────────────────────────
+function renderActionTags() {
+  const all = [...BUILT_IN_ACTIONS.map(a=>({label:a,builtin:true})), ...customActions.map(a=>({label:a,builtin:false}))];
+  document.getElementById('actionTags').innerHTML = all.map((a,i) =>
+    `<span class="action-tag">${a.label}${!a.builtin?` <span class="remove" onclick="removeAction(${i-BUILT_IN_ACTIONS.length})" title="Remove">&times;</span>`:''}</span>`
+  ).join('');
+}
+
+function renderActionSelect() {
+  const sel = document.getElementById('f_action');
+  const all = [...BUILT_IN_ACTIONS,...customActions];
+  sel.innerHTML = '<option value="">— select outcome —</option>' + all.map(a=>`<option value="${a}">${a}</option>`).join('') + '<option value="__custom__">Other (type below)...</option>';
+}
+
+function addCustomAction() {
+  const inp = document.getElementById('newActionInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  if ([...BUILT_IN_ACTIONS,...customActions].map(a=>a.toLowerCase()).includes(val.toLowerCase())) {
+    alert('That option already exists.'); return;
+  }
+  customActions.push(val);
+  inp.value = '';
+  save();
+  renderActionTags();
+  renderActionSelect();
+}
+
+function removeAction(idx) {
+  if (!confirm(`Remove "${customActions[idx]}"?`)) return;
+  customActions.splice(idx,1);
+  save();
+  renderActionTags();
+  renderActionSelect();
+}
+
+function handleActionSelect(sel) {
+  const ci = document.getElementById('f_action_custom');
+  ci.style.display = sel.value === '__custom__' ? 'block' : 'none';
+  if (sel.value !== '__custom__') ci.value = '';
+}
+
+// ── Modal ────────────────────────────────────────────────────────────────────
+function openModal(idx) {
+  editIndex = idx !== undefined ? idx : -1;
+  document.getElementById('modalTitle').textContent = editIndex >= 0 ? 'Edit case' : 'Add new case';
+  renderActionSelect();
+  if (editIndex >= 0) {
+    const c = cases[editIndex];
+    document.getElementById('f_date').value = c.date||'';
+    document.getElementById('f_dept').value = c.dept||'';
+    document.getElementById('f_aggrieved').value = c.aggrieved||'';
+    document.getElementById('f_alleged').value = c.alleged||'';
+    document.getElementById('ct_enq').checked = !!c.enquiry;
+    document.getElementById('ct_app').checked = !!c.appeal;
+    document.getElementById('ct_griev').checked = !!c.grievance;
+    document.getElementById('f_enquiry').value = c.enquiry||'';
+    document.getElementById('f_appeal').value = c.appeal||'';
+    document.getElementById('f_grievance').value = c.grievance||'';
+    document.getElementById('f_opened').value = c.opened||'';
+    document.getElementById('f_closed').value = c.closed||'';
+    document.getElementById('f_action').value = c.action||'';
+    document.getElementById('f_status').value = getStatus(c);
+  } else {
+    ['f_date','f_dept','f_aggrieved','f_alleged','f_enquiry','f_appeal','f_grievance','f_opened','f_closed','f_action_custom'].forEach(id => document.getElementById(id).value='');
+    ['ct_enq','ct_app','ct_griev'].forEach(id => document.getElementById(id).checked=false);
+    document.getElementById('f_action').value='';
+    document.getElementById('f_status').value='Open';
+  }
+  document.getElementById('modalBg').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+
+function saveCase() {
+  let action = document.getElementById('f_action').value;
+  if (action === '__custom__') action = document.getElementById('f_action_custom').value.trim();
+  const c = {
+    id: editIndex >= 0 ? cases[editIndex].id : Math.random().toString(36).slice(2),
+    date: document.getElementById('f_date').value,
+    aggrieved: document.getElementById('f_aggrieved').value,
+    alleged: document.getElementById('f_alleged').value,
+    dept: document.getElementById('f_dept').value,
+    enquiry: document.getElementById('ct_enq').checked ? document.getElementById('f_enquiry').value : '',
+    appeal: document.getElementById('ct_app').checked ? document.getElementById('f_appeal').value : '',
+    grievance: document.getElementById('ct_griev').checked ? document.getElementById('f_grievance').value : '',
+    opened: document.getElementById('f_opened').value,
+    action,
+    closed: document.getElementById('f_closed').value,
+  };
+  if (editIndex >= 0) cases[editIndex] = c;
+  else cases.push(c);
+  save();
+  closeModal();
+  populateDeptFilter();
+  applyFilters();
+}
+
+function editCase(idx) { openModal(idx); }
+
+function deleteCase(idx) {
+  if (!confirm(`Delete case for "${cases[idx].alleged}"?`)) return;
+  cases.splice(idx,1);
+  save();
+  applyFilters();
+}
+
+function setMode(mode) {
+  const body = document.body;
+  body.classList.toggle('admin-mode', mode === 'admin');
+  document.querySelectorAll('.mode-toggle button').forEach((b,i) => b.classList.toggle('active', (i===0&&mode==='view')||(i===1&&mode==='admin')));
+}
+
+// ── Excel export per chart ──────────────────────────────────────────────────
+function exportChartExcel(chartKey) {
+  const wb = XLSX.utils.book_new();
+  let data = [], sheetName = 'Data';
+
+  if (chartKey === 'time') {
+    const periods = {}, enqD = {}, appD = {}, grievD = {};
+    filteredCases.forEach(c => {
+      const k = getPeriodKey(c); if (!k) return;
+      periods[k]=(periods[k]||0)+1;
+      if (getCaseType(c).includes('Enquiry')) enqD[k]=(enqD[k]||0)+1;
+      if (getCaseType(c).includes('Appeal')) appD[k]=(appD[k]||0)+1;
+      if (getCaseType(c).includes('Grievance')) grievD[k]=(grievD[k]||0)+1;
+    });
+    const labels = Object.keys(periods).sort((a,b) => periodSortKey(a) - periodSortKey(b));
+    data = [['Period','Total','Enquiry','Appeal','Grievance'],...labels.map(l=>[l,periods[l]||0,enqD[l]||0,appD[l]||0,grievD[l]||0])];
+    sheetName = 'Cases Over Time';
+  } else if (chartKey === 'actions') {
+    const counts = {};
+    filteredCases.forEach(c => {
+      const a = c.action||'Pending/Not set';
+      const matched = [...BUILT_IN_ACTIONS,...customActions].find(opt=>a.toLowerCase().includes(opt.toLowerCase()));
+      const key = matched||(a?'Other':'Pending/Not set');
+      counts[key]=(counts[key]||0)+1;
+    });
+    data = [['Action','Count'],...Object.entries(counts).sort((a,b)=>b[1]-a[1])];
+    sheetName = 'Actions Taken';
+  } else if (chartKey === 'duration') {
+    const buckets = {'0-7 days':0,'8-30 days':0,'31-60 days':0,'61-90 days':0,'>90 days':0};
+    filteredCases.forEach(c=>{ buckets[durLabel(getDays(c))]++; });
+    data = [['Duration','Count'],...Object.entries(buckets)];
+    sheetName = 'Duration Distribution';
+  } else if (chartKey === 'typeStatus') {
+    const types = ['Enquiry','Appeal','Grievance'];
+    data = [['Type','Open','Pending','Closed'],...types.map(t=>{
+      const open=filteredCases.filter(c=>getCaseType(c).includes(t)&&getStatus(c)==='Open').length;
+      const pend=filteredCases.filter(c=>getCaseType(c).includes(t)&&getStatus(c)==='Pending').length;
+      const cls=filteredCases.filter(c=>getCaseType(c).includes(t)&&getStatus(c)==='Closed').length;
+      return [t,open,pend,cls];
+    })];
+    sheetName = 'Open vs Closed';
+  } else if (chartKey === 'dept') {
+    const counts = {};
+    filteredCases.forEach(c=>{ const d=c.dept||'Unknown'; counts[d]=(counts[d]||0)+1; });
+    data = [['Department','Cases'],...Object.entries(counts).sort((a,b)=>b[1]-a[1])];
+    sheetName = 'Department Breakdown';
+  } else if (chartKey === 'avgDays') {
+    const types = ['Enquiry','Appeal','Grievance'];
+    data = [['Type','Avg Days Open'],...types.map(t=>{
+      const dc=filteredCases.filter(c=>getCaseType(c).includes(t)).map(c=>getDays(c)).filter(d=>d>0);
+      return [t, dc.length?Math.round(dc.reduce((a,b)=>a+b,0)/dc.length):0];
+    })];
+    sheetName = 'Avg Days by Type';
+  }
+
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  ws['!cols'] = [{wch:28},{wch:12},{wch:12},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, `Disciplinary_${sheetName.replace(/ /g,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`);
+}
+
+function exportAllCSV() {
+  const headers = ['Date','Aggrieved','Alleged','Department','Enquiry','Appeal','Grievance','Opened','Action Taken','Date Closed','Days Open','Status','Case Type'];
+  const rows = filteredCases.map(c => [
+    c.date,c.aggrieved,c.alleged,c.dept,c.enquiry,c.appeal,c.grievance,c.opened,c.action,c.closed,getDays(c),getStatus(c),getCaseType(c)
+  ]);
+  const csv = [headers,...rows].map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = `Disciplinary_Cases_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+init();
+</script>
+</body>
+</html>
